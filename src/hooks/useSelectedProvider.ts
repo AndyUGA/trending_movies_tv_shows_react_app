@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'selectedProvider';
 
-function readStored() {
+function readStored(): number | null {
   try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    return Number.isInteger(value) ? value : null;
+    const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    return typeof value === 'number' && Number.isInteger(value) ? value : null;
   } catch {
     return null;
   }
@@ -13,14 +13,14 @@ function readStored() {
 
 /** The one selected provider ID (or null for "all"), persisted across visits. */
 export function useSelectedProvider() {
-  const [selectedId, setSelectedId] = useState(readStored);
+  const [selectedId, setSelectedId] = useState<number | null>(readStored);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(selectedId));
   }, [selectedId]);
 
   // Picking the already-selected provider goes back to "all".
-  const select = useCallback((id) => {
+  const select = useCallback((id: number | null) => {
     setSelectedId((prev) => (id === null || prev === id ? null : id));
   }, []);
 

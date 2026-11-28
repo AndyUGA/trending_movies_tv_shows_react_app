@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchTitleProviders, fetchTitlesPage, fetchTrailerKey } from '@/lib/tmdb';
+import type { MediaType, Provider, Title } from '@/types/tmdb';
 
 /**
  * Paged list of titles for a media type, optionally filtered by streaming
  * providers. Resets whenever the type or provider selection changes.
  */
-export function useTitles(type, providerIds) {
-  const [items, setItems] = useState([]);
-  const [titleProviders, setTitleProviders] = useState({});
-  const [trailerKeys, setTrailerKeys] = useState({});
+export function useTitles(type: MediaType, providerIds: number[]) {
+  const [items, setItems] = useState<Title[]>([]);
+  const [titleProviders, setTitleProviders] = useState<Record<number, Provider[]>>({});
+  const [trailerKeys, setTrailerKeys] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(1);
@@ -19,7 +20,7 @@ export function useTitles(type, providerIds) {
   const providerKey = [...providerIds].sort((a, b) => a - b).join('|');
 
   const loadPage = useCallback(
-    async (pageNum, append) => {
+    async (pageNum: number, append: boolean) => {
       const gen = requestGen.current;
       const ids = providerKey ? providerKey.split('|').map(Number) : [];
       if (append) setLoadingMore(true);

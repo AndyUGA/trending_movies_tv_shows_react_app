@@ -12,11 +12,12 @@ import {
 import ProviderPicker from '@/components/ProviderPicker';
 import { useTitles } from '@/hooks/useTitles';
 import { useSelectedProvider } from '@/hooks/useSelectedProvider';
-import { fetchTopProviders, IMAGE_BASE } from '@/lib/tmdb';
+import { fetchTopProviders, getReleaseYear, getTitleName, posterUrl } from '@/lib/tmdb';
+import type { MediaType, Provider } from '@/types/tmdb';
 
 function App() {
-  const [activeTab, setActiveTab] = useState('movie');
-  const [topProviders, setTopProviders] = useState([]);
+  const [activeTab, setActiveTab] = useState<MediaType>('movie');
+  const [topProviders, setTopProviders] = useState<Provider[]>([]);
   const [providersFailed, setProvidersFailed] = useState(false);
   const { selectedId, select, clear } = useSelectedProvider();
 
@@ -41,7 +42,7 @@ function App() {
   const { items, titleProviders, trailerKeys, loading, loadingMore, hasMore, loadMore } =
     useTitles(activeTab, providersReady ? activeProviderIds : selected);
 
-  const sentinelRef = useRef(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!hasMore || loading || loadingMore) return;
@@ -132,8 +133,8 @@ function App() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-5">
             {items.map((item) => {
-              const title = item.original_title || item.original_name;
-              const year = (item.release_date || item.first_air_date || '').slice(0, 4);
+              const title = getTitleName(item);
+              const year = getReleaseYear(item);
               const providers = titleProviders[item.id] ?? [];
               const trailerKey = trailerKeys[item.id];
 
@@ -145,7 +146,7 @@ function App() {
                         <img
                           className="w-full aspect-[2/3] object-cover transition-transform duration-300 group-hover:scale-105"
                           alt={title}
-                          src={`${IMAGE_BASE}/w500/${item.poster_path}`}
+                          src={posterUrl(item.poster_path)}
                         />
                         <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/70 backdrop-blur-sm rounded-full px-2 py-0.5">
                           <Star size={11} className="text-yellow-400 fill-yellow-400" />
@@ -205,7 +206,7 @@ function App() {
                     <div className="flex flex-row">
                       {!trailerKey && (
                         <img
-                          src={`${IMAGE_BASE}/w500/${item.poster_path}`}
+                          src={posterUrl(item.poster_path)}
                           alt={title}
                           className="w-28 sm:w-36 object-cover shrink-0"
                         />
