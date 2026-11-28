@@ -7,6 +7,7 @@ interface TitleBase {
   overview: string;
   poster_path: string | null;
   vote_average: number;
+  media_type?: MediaType;
 }
 
 export interface Movie extends TitleBase {
@@ -62,6 +63,7 @@ export interface Video {
   name: string;
   site: string;
   type: string;
+  official?: boolean;
 }
 
 export interface VideosResponse {
@@ -75,3 +77,48 @@ export interface Provider {
   name: string;
   logo: string;
 }
+
+/** /search/multi also returns people; we only keep movies and shows. */
+export type MultiSearchResult = Title | { id: number; media_type: 'person' };
+
+export interface Genre {
+  id: number;
+  name: string;
+}
+
+export interface CastMember {
+  id: number;
+  name: string;
+  character: string;
+  profile_path: string | null;
+}
+
+export interface CrewMember {
+  id: number;
+  name: string;
+  job: string;
+}
+
+/** Fields added by append_to_response=credits,videos,similar,recommendations,watch/providers. */
+interface DetailExtras {
+  backdrop_path: string | null;
+  tagline?: string;
+  genres: Genre[];
+  credits?: { cast: CastMember[]; crew: CrewMember[] };
+  videos?: { results: Video[] };
+  similar?: PagedResponse<Title>;
+  recommendations?: PagedResponse<Title>;
+  'watch/providers'?: { results: TitleWatchProvidersResponse['results'] };
+}
+
+export interface MovieDetail extends Movie, DetailExtras {
+  runtime: number | null;
+}
+
+export interface TvDetail extends TvShow, DetailExtras {
+  number_of_seasons: number;
+  episode_run_time: number[];
+  created_by: { id: number; name: string }[];
+}
+
+export type TitleDetail = MovieDetail | TvDetail;
