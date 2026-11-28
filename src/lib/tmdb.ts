@@ -1,12 +1,15 @@
 import axios from 'axios';
 import type {
+  ApiWatchProvider,
   MediaType,
+  MultiSearchResult,
   PagedResponse,
   Provider,
   ProviderListResponse,
   Title,
+  TitleDetail,
   TitleWatchProvidersResponse,
-  VideosResponse,
+  Video,
 } from '@/types/tmdb';
 
 const apiKey = import.meta.env.VITE_MOVIE_DB_API_KEY;
@@ -30,9 +33,25 @@ export function getReleaseYear(item: Title): string {
   return (date ?? '').slice(0, 4);
 }
 
-export function posterUrl(path: string | null, size = 'w500'): string | undefined {
+/** Movies have `title`, shows have `name`. */
+export function getMediaType(item: Title): MediaType {
+  return 'title' in item ? 'movie' : 'tv';
+}
+
+/** Stable key for a title; movie and show IDs can collide in mixed lists like search. */
+export function titleKey(item: Title): string {
+  return `${getMediaType(item)}-${item.id}`;
+}
+
+export function detailPath(item: Title): string {
+  return `/${getMediaType(item)}/${item.id}`;
+}
+
+export function imageUrl(path: string | null | undefined, size = 'w500'): string | undefined {
   return path ? `${IMAGE_BASE}/${size}${path}` : undefined;
 }
+
+export const posterUrl = imageUrl;
 
 /**
  * Fetch one page of titles.
@@ -62,21 +81,48 @@ export async function fetchTitlesPage(
   return data;
 }
 
-/** All subscription (flatrate) providers a title streams on in the watch region. */
-export async function fetchTitleProviders(type: MediaType, id: number): Promise<Provider[]> {
-  const { data } = await tmdb.get<TitleWatchProvidersResponse>(`/${type}/${id}/watch/providers`);
-  const flatrate = data.results?.[WATCH_REGION]?.flatrate ?? [];
-  return flatrate.map((p) => ({
+export function toProviders(list: ApiWatchProvider[] = []): Provider[] {
+  return list.map((p) => ({
     id: p.provider_id,
     name: p.provider_name,
     logo: `${IMAGE_BASE}/w92${p.logo_path}`,
   }));
 }
 
-export async function fetchTrailerKey(id: number): Promise<string | null> {
-  const { data } = await tmdb.get<VideosResponse>(`/movie/${id}/videos`);
-  const trailer = data.results.find((v) => v.type === 'Trailer' && v.site === 'YouTube');
-  return trailer?.key ?? null;
+/** All subscription (flatrate) providers a title streams on in the watch region. */
+export async function fetchTitleProviders(type: MediaType, id: number): Promise<Provider[]> {
+  const { data } = await tmdb.get<TitleWatchProvidersResponse>(`/${type}/${id}/watch/providers`);
+  return toProviders(data.results?.[WATCH_REGION]?.flatrate);
+}
+
+/** Movies and shows matching a free-text query (people are dropped). */
+export async function searchTitles(query: string, page: number): Promise<PagedResponse<Title>> {
+  const { data } = await tmdb.get<PagedResponse<MultiSearchResult>>('/search/multi', {
+    params: { query, page, include_adult: false },
+  });
+  const results = data.results.filter(
+    (r): r is Title => !('media_type' in r && r.media_type === 'person')
+  );
+  return { ...data, results };
+}
+
+/** Everything the detail page shows, in one request. */
+export async function fetchTitleDetail(type: MediaType, id: number): Promise<TitleDetail> {
+  const { data } = await tmdb.get<TitleDetail>(`/${type}/${id}`, {
+    params: { append_to_response: 'credits,videos,similar,recommendations,watch/providers' },
+  });
+  return data;
+}
+
+/** Best YouTube video to show as "the trailer": official trailers first, then teasers. */
+export function pickTrailer(videos: Video[] = []): Video | null {
+  const youtube = videos.filter((v) => v.site === 'YouTube');
+  return (
+    youtube.find((v) => v.type === 'Trailer' && v.official) ??
+    youtube.find((v) => v.type === 'Trailer') ??
+    youtube.find((v) => v.type === 'Teaser') ??
+    null
+  );
 }
 
 // Services hidden from the picker (store-front, aggregator, and add-on channels).

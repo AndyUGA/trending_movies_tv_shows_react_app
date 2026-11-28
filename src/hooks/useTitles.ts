@@ -1,91 +1,105 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchTitleProviders, fetchTitlesPage, fetchTrailerKey } from '@/lib/tmdb';
-import type { MediaType, Provider, Title } from '@/types/tmdb';
+import {
+  fetchTitleProviders,
+  fetchTitlesPage,
+  getMediaType,
+  searchTitles,
+  titleKey,
+} from '@/lib/tmdb';
+import type { MediaType, PagedResponse, Provider, Title } from '@/types/tmdb';
 
 /**
- * Paged list of titles for a media type, optionally filtered by streaming
- * providers. Resets whenever the type or provider selection changes.
+ * Infinite list of titles. `key` identifies the list: whenever it changes the
+ * list resets and refetches from page 1. Streaming providers are fetched per
+ * title, keyed by `titleKey(item)`.
  */
-export function useTitles(type: MediaType, providerIds: number[]) {
+export function usePagedTitles(
+  key: string,
+  fetchPage: (page: number) => Promise<PagedResponse<Title>>,
+  enabled = true
+) {
   const [items, setItems] = useState<Title[]>([]);
-  const [titleProviders, setTitleProviders] = useState<Record<number, Provider[]>>({});
-  const [trailerKeys, setTrailerKeys] = useState<Record<number, string>>({});
-  const [loading, setLoading] = useState(true);
+  const [titleProviders, setTitleProviders] = useState<Record<string, Provider[]>>({});
+  const [loading, setLoading] = useState(enabled);
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(enabled);
 
-  // Bumped on every reset so responses from a previous type/filter are ignored.
+  // Bumped on every reset so responses from a previous list are ignored.
   const requestGen = useRef(0);
-  const providerKey = [...providerIds].sort((a, b) => a - b).join('|');
+  const fetchRef = useRef(fetchPage);
+  useEffect(() => {
+    fetchRef.current = fetchPage;
+  });
 
-  const loadPage = useCallback(
-    async (pageNum: number, append: boolean) => {
-      const gen = requestGen.current;
-      const ids = providerKey ? providerKey.split('|').map(Number) : [];
-      if (append) setLoadingMore(true);
-      else setLoading(true);
+  const loadPage = useCallback(async (pageNum: number, append: boolean) => {
+    const gen = requestGen.current;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
 
-      try {
-        const data = await fetchTitlesPage(type, pageNum, ids);
-        if (gen !== requestGen.current) return;
+    try {
+      const data = await fetchRef.current(pageNum);
+      if (gen !== requestGen.current) return;
 
-        const results = data.results ?? [];
-        setItems((prev) => {
-          if (!append) return results;
-          const existing = new Set(prev.map((item) => item.id));
-          return [...prev, ...results.filter((item) => !existing.has(item.id))];
-        });
-        setPage(pageNum);
-        // TMDB caps paging at 500 pages.
-        setHasMore(pageNum < Math.min(data.total_pages ?? 0, 500));
+      const results = data.results ?? [];
+      setItems((prev) => {
+        if (!append) return results;
+        const existing = new Set(prev.map(titleKey));
+        return [...prev, ...results.filter((item) => !existing.has(titleKey(item)))];
+      });
+      setPage(pageNum);
+      // TMDB caps paging at 500 pages.
+      setHasMore(pageNum < Math.min(data.total_pages ?? 0, 500));
 
-        results.forEach((item) => {
-          fetchTitleProviders(type, item.id)
-            .then((providers) => {
-              if (gen !== requestGen.current || providers.length === 0) return;
-              setTitleProviders((prev) => ({ ...prev, [item.id]: providers }));
-            })
-            .catch((e) => console.error(`Failed to fetch providers for ID ${item.id}`, e));
-
-          if (type === 'movie') {
-            fetchTrailerKey(item.id)
-              .then((key) => {
-                if (gen !== requestGen.current || !key) return;
-                setTrailerKeys((prev) => ({ ...prev, [item.id]: key }));
-              })
-              .catch((e) => console.error(`Failed to fetch trailer for ID ${item.id}`, e));
-          }
-        });
-      } catch (e) {
-        if (gen === requestGen.current) {
-          console.error(e);
-          setHasMore(false);
-        }
-      } finally {
-        if (gen === requestGen.current) {
-          setLoading(false);
-          setLoadingMore(false);
-        }
+      results.forEach((item) => {
+        fetchTitleProviders(getMediaType(item), item.id)
+          .then((providers) => {
+            if (gen !== requestGen.current || providers.length === 0) return;
+            setTitleProviders((prev) => ({ ...prev, [titleKey(item)]: providers }));
+          })
+          .catch((e) => console.error(`Failed to fetch providers for ${titleKey(item)}`, e));
+      });
+    } catch (e) {
+      if (gen === requestGen.current) {
+        console.error(e);
+        setHasMore(false);
       }
-    },
-    [type, providerKey]
-  );
+    } finally {
+      if (gen === requestGen.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     requestGen.current += 1;
     setItems([]);
     setTitleProviders({});
-    setTrailerKeys({});
     setPage(1);
-    setHasMore(true);
     setLoadingMore(false);
-    loadPage(1, false);
-  }, [loadPage]);
+    setHasMore(enabled);
+    setLoading(enabled);
+    if (enabled) loadPage(1, false);
+  }, [key, enabled, loadPage]);
 
   const loadMore = useCallback(() => {
     if (!loading && !loadingMore && hasMore) loadPage(page + 1, true);
   }, [loading, loadingMore, hasMore, page, loadPage]);
 
-  return { items, titleProviders, trailerKeys, loading, loadingMore, hasMore, loadMore };
+  return { items, titleProviders, loading, loadingMore, hasMore, loadMore };
+}
+
+/** Trending titles, or popular titles on the selected providers. */
+export function useTitles(type: MediaType, providerIds: number[]) {
+  const providerKey = [...providerIds].sort((a, b) => a - b).join('|');
+  return usePagedTitles(`${type}:${providerKey}`, (page) =>
+    fetchTitlesPage(type, page, providerKey ? providerKey.split('|').map(Number) : [])
+  );
+}
+
+/** Movies and shows matching the query (nothing is fetched for an empty query). */
+export function useSearch(query: string) {
+  const q = query.trim();
+  return usePagedTitles(`search:${q}`, (page) => searchTitles(q, page), q.length > 0);
 }
