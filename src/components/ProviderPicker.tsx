@@ -8,6 +8,14 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import type { Provider } from '@/types/tmdb';
+
+interface ProviderPickerProps {
+  providers: Provider[];
+  /** The selected provider's ID, or null for "All services". */
+  selectedId: number | null;
+  onSelect: (id: number | null) => void;
+}
 
 const pillBase =
   'flex items-center gap-2 shrink-0 h-9 pl-1.5 pr-3.5 rounded-full border text-sm font-medium whitespace-nowrap cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01b4e4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#032541]';
@@ -15,8 +23,8 @@ const pillActive = 'bg-[#01b4e4] border-[#01b4e4] text-white shadow-md';
 const pillIdle = 'bg-white/5 border-white/10 text-white/75 hover:bg-white/10 hover:text-white';
 
 /** Tablet/desktop: a row of labeled pills. */
-function PillRow({ providers, selectedId, onSelect }) {
-  const activeRef = useRef(null);
+function PillRow({ providers, selectedId, onSelect }: ProviderPickerProps) {
+  const activeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -69,17 +77,17 @@ function PillRow({ providers, selectedId, onSelect }) {
 }
 
 /** Phones: one full-width button that opens a bottom sheet of large tiles. */
-function MobileSheet({ providers, selectedId, onSelect }) {
+function MobileSheet({ providers, selectedId, onSelect }: ProviderPickerProps) {
   const [open, setOpen] = useState(false);
   const current = providers.find((p) => p.id === selectedId);
 
-  const choose = (id) => {
+  const choose = (id: number | null) => {
     // In the sheet, tapping a tile always selects it (no toggle-off surprise).
     if (id !== selectedId) onSelect(id);
     setOpen(false);
   };
 
-  const tile = (active) =>
+  const tile = (active: boolean) =>
     cn(
       'relative flex flex-col items-center justify-center gap-2 min-h-24 p-2 rounded-xl border text-center cursor-pointer transition-colors active:scale-[0.97]',
       active
@@ -156,7 +164,7 @@ function SelectedBadge() {
   );
 }
 
-export default function ProviderPicker(props) {
+export default function ProviderPicker(props: ProviderPickerProps) {
   if (props.providers.length === 0) return null;
 
   return (
