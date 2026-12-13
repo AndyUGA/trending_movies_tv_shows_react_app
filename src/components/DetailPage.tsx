@@ -1,12 +1,15 @@
 import { useEffect } from 'react';
 import { ExternalLink, Play, Star, User } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { ExternalLinks, Keywords, PhotoGallery, Reviews } from '@/components/DetailExtras';
 import { PageSpinner, TitleCard } from '@/components/TitleGrid';
 import { Poster } from '@/components/TitleGrid';
 import { useTitleDetail } from '@/hooks/useTitleDetail';
 import { goBack } from '@/lib/router';
 import {
   WATCH_REGION,
+  getCertification,
+  getKeywords,
   getReleaseYear,
   getTitleName,
   imageUrl,
@@ -14,13 +17,15 @@ import {
   titleKey,
   toProviders,
 } from '@/lib/tmdb';
-import type { MediaType, Provider, TitleDetail } from '@/types/tmdb';
+import type { Keyword, MediaType, Provider, TitleDetail } from '@/types/tmdb';
 
 interface DetailPageProps {
   type: MediaType;
   id: number;
   /** The provider picked in the header, highlighted under "Where to watch". */
   highlightIds: number[];
+  /** Browse other titles of this type with the keyword. */
+  onKeywordSelect: (type: MediaType, keyword: Keyword) => void;
 }
 
 function formatRuntime(minutes: number | null | undefined): string {
@@ -150,7 +155,7 @@ function TrailerButton({ videoKey, title }: { videoKey: string; title: string })
   );
 }
 
-export default function DetailPage({ type, id, highlightIds }: DetailPageProps) {
+export default function DetailPage({ type, id, highlightIds, onKeywordSelect }: DetailPageProps) {
   const state = useTitleDetail(type, id);
   const detail = state.status === 'ready' ? state.detail : null;
   const title = detail ? getTitleName(detail) : '';
@@ -183,6 +188,8 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
   const recs = detail.recommendations?.results ?? [];
   const more = (recs.length > 0 ? recs : (detail.similar?.results ?? [])).filter((t) => t.poster_path).slice(0, 20);
   const backdrop = imageUrl(detail.backdrop_path, 'w1280');
+  const certification = getCertification(detail);
+  const backdrops = detail.images?.backdrops ?? [];
 
   return (
     <article className="pb-12">
@@ -207,6 +214,11 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
               <span className="flex items-center gap-1 text-white">
                 <Star size={14} className="text-yellow-400 fill-yellow-400" />
                 {detail.vote_average.toFixed(1)}
+              </span>
+            )}
+            {certification && (
+              <span className="rounded border border-white/40 px-1.5 text-xs font-semibold text-white/80">
+                {certification}
               </span>
             )}
             {metaLine(detail).map((part) => (
@@ -241,6 +253,9 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
           </div>
 
           <WhereToWatch detail={detail} highlightIds={highlightIds} />
+
+          <ExternalLinks type={type} id={id} ids={detail.external_ids} homepage={detail.homepage} />
+          <Keywords keywords={getKeywords(detail)} onSelect={(k) => onKeywordSelect(type, k)} />
         </div>
       </div>
 
@@ -264,6 +279,14 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
           })}
         </Row>
       )}
+
+      {backdrops.length > 1 && (
+        <Row title="Photos">
+          <PhotoGallery backdrops={backdrops} title={title} />
+        </Row>
+      )}
+
+      <Reviews type={type} id={id} reviews={detail.reviews} />
 
       {more.length > 0 && (
         <Row title="More like this">

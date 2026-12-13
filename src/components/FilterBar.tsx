@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, Hash, X } from 'lucide-react';
 import {
   DEFAULT_FILTERS,
   isDefaultFilters,
@@ -130,6 +130,19 @@ export default function FilterBar({ type, filters, genres, trending, onChange }:
           </option>
         ))}
       </PillSelect>
+
+      {filters.keyword && (
+        <button
+          type="button"
+          onClick={() => set({ keyword: null })}
+          aria-label={`Remove keyword ${filters.keyword.name}`}
+          className="flex items-center gap-1.5 shrink-0 h-9 pl-3.5 pr-3 rounded-full border border-[#01b4e4] bg-[#01b4e4]/15 text-sm font-medium text-white cursor-pointer hover:bg-[#01b4e4]/25"
+        >
+          <Hash size={14} className="text-white/60" />
+          {filters.keyword.name}
+          <X size={14} className="text-white/70" />
+        </button>
+      )}
 
       {!isDefaultFilters(filters) && (
         <button

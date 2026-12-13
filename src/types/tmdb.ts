@@ -99,26 +99,80 @@ export interface CrewMember {
   job: string;
 }
 
-/** Fields added by append_to_response=credits,videos,similar,recommendations,watch/providers. */
+export interface Keyword {
+  id: number;
+  name: string;
+}
+
+export interface ImageInfo {
+  file_path: string;
+  width: number;
+  height: number;
+  aspect_ratio: number;
+  iso_639_1: string | null;
+}
+
+export interface ExternalIds {
+  imdb_id?: string | null;
+  wikidata_id?: string | null;
+  facebook_id?: string | null;
+  instagram_id?: string | null;
+  twitter_id?: string | null;
+}
+
+export interface Review {
+  id: string;
+  author: string;
+  author_details: {
+    name: string;
+    username: string;
+    avatar_path: string | null;
+    rating: number | null;
+  };
+  content: string;
+  created_at: string;
+  url: string;
+}
+
+/**
+ * Fields added by append_to_response=credits,videos,similar,recommendations,
+ * watch/providers,images,keywords,external_ids,reviews.
+ */
 interface DetailExtras {
   backdrop_path: string | null;
   tagline?: string;
+  homepage?: string | null;
   genres: Genre[];
   credits?: { cast: CastMember[]; crew: CrewMember[] };
   videos?: { results: Video[] };
   similar?: PagedResponse<Title>;
   recommendations?: PagedResponse<Title>;
   'watch/providers'?: { results: TitleWatchProvidersResponse['results'] };
+  images?: { backdrops: ImageInfo[]; posters: ImageInfo[]; logos: ImageInfo[] };
+  external_ids?: ExternalIds;
+  reviews?: PagedResponse<Review>;
 }
 
 export interface MovieDetail extends Movie, DetailExtras {
   runtime: number | null;
+  /** Movies list keywords under `keywords`. */
+  keywords?: { keywords: Keyword[] };
+  /** Age certifications per country and release type (3 = theatrical). */
+  release_dates?: {
+    results: {
+      iso_3166_1: string;
+      release_dates: { certification: string; type: number; release_date: string }[];
+    }[];
+  };
 }
 
 export interface TvDetail extends TvShow, DetailExtras {
   number_of_seasons: number;
   episode_run_time: number[];
   created_by: { id: number; name: string }[];
+  /** Shows list keywords under `results`. */
+  keywords?: { results: Keyword[] };
+  content_ratings?: { results: { iso_3166_1: string; rating: string }[] };
 }
 
 export type TitleDetail = MovieDetail | TvDetail;
