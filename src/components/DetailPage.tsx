@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { ExternalLink, Play, Star, User } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Reviews } from '@/components/Reviews';
 import { PageSpinner, TitleCard } from '@/components/TitleGrid';
 import { Poster } from '@/components/TitleGrid';
 import { useTitleDetail } from '@/hooks/useTitleDetail';
 import { goBack } from '@/lib/router';
 import {
   WATCH_REGION,
+  getCertification,
   getReleaseYear,
   getTitleName,
   imageUrl,
@@ -183,6 +185,7 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
   const recs = detail.recommendations?.results ?? [];
   const more = (recs.length > 0 ? recs : (detail.similar?.results ?? [])).filter((t) => t.poster_path).slice(0, 20);
   const backdrop = imageUrl(detail.backdrop_path, 'w1280');
+  const certification = getCertification(detail);
 
   return (
     <article className="pb-12">
@@ -207,6 +210,11 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
               <span className="flex items-center gap-1 text-white">
                 <Star size={14} className="text-yellow-400 fill-yellow-400" />
                 {detail.vote_average.toFixed(1)}
+              </span>
+            )}
+            {certification && (
+              <span className="rounded border border-white/40 px-1.5 text-xs font-semibold text-white/80">
+                {certification}
               </span>
             )}
             {metaLine(detail).map((part) => (
@@ -264,6 +272,8 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
           })}
         </Row>
       )}
+
+      <Reviews type={type} id={id} reviews={detail.reviews} />
 
       {more.length > 0 && (
         <Row title="More like this">

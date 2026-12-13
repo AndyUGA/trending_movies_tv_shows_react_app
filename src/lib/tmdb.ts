@@ -146,10 +146,32 @@ export async function searchTitles(query: string, page: number): Promise<PagedRe
 
 /** Everything the detail page shows, in one request. */
 export async function fetchTitleDetail(type: MediaType, id: number): Promise<TitleDetail> {
+  const extras = [
+    'credits',
+    'videos',
+    'similar',
+    'recommendations',
+    'watch/providers',
+    type === 'movie' ? 'release_dates' : 'content_ratings',
+    'reviews',
+  ];
   const { data } = await tmdb.get<TitleDetail>(`/${type}/${id}`, {
-    params: { append_to_response: 'credits,videos,similar,recommendations,watch/providers' },
+    params: { append_to_response: extras.join(',') },
   });
   return data;
+}
+
+/** The title's age rating in the watch region, e.g. "PG-13" or "TV-MA". */
+export function getCertification(detail: TitleDetail): string | null {
+  if (!('runtime' in detail)) {
+    const rating = detail.content_ratings?.results.find((r) => r.iso_3166_1 === WATCH_REGION)?.rating;
+    return rating || null;
+  }
+  const releases =
+    detail.release_dates?.results.find((r) => r.iso_3166_1 === WATCH_REGION)?.release_dates ?? [];
+  const rated = releases.filter((r) => r.certification);
+  // Prefer the theatrical release (type 3), then any rated release.
+  return (rated.find((r) => r.type === 3) ?? rated[0])?.certification ?? null;
 }
 
 /** Best YouTube video to show as "the trailer": official trailers first, then teasers. */

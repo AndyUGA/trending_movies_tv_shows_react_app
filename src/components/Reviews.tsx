@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { ExternalLink, Star } from 'lucide-react';
+import { imageUrl } from '@/lib/tmdb';
+import type { MediaType, PagedResponse, Review } from '@/types/tmdb';
+
+const sectionTitle = 'text-white font-semibold text-lg mb-3';
+
+const REVIEWS_SHOWN = 3;
+const LONG_REVIEW = 450;
+
+/** Reviews are user-written Markdown with stray HTML; show them as plain text. */
+function plainText(content: string): string {
+  return content
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\*\*|__/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function ReviewCard({ review }: { review: Review }) {
+  const [expanded, setExpanded] = useState(false);
+  const text = plainText(review.content);
+  const long = text.length > LONG_REVIEW;
+  const { avatar_path, rating, name } = review.author_details;
+  const author = name || review.author;
+  const avatar = imageUrl(avatar_path, 'w45');
+
+  return (
+    <article className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <header className="flex items-center gap-3">
+        {avatar ? (
+          <img src={avatar} alt="" className="h-9 w-9 rounded-full object-cover bg-white/10" />
+        ) : (
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#01b4e4]/20 text-sm font-semibold text-[#01b4e4]">
+            {author.charAt(0).toUpperCase()}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="text-white text-sm font-semibold truncate">{author}</p>
+          <p className="text-white/40 text-xs">{formatDate(review.created_at)}</p>
+        </div>
+        {rating !== null && (
+          <span className="flex items-center gap-1 shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs text-white">
+            <Star size={12} className="text-yellow-400 fill-yellow-400" />
+            {rating}
+          </span>
+        )}
+      </header>
+      <p className={`text-white/75 text-sm leading-relaxed whitespace-pre-line ${long && !expanded ? 'line-clamp-6' : ''}`}>
+        {text}
+      </p>
+      <div className="flex items-center gap-4 text-xs">
+        {long && (
+          <button
+            type="button"
+            onClick={() => setExpanded((e) => !e)}
+            className="font-semibold text-[#01b4e4] hover:underline cursor-pointer"
+          >
+            {expanded ? 'Show less' : 'Read more'}
+          </button>
+        )}
+        <a href={review.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-white/40 hover:text-white/70">
+          On TMDB <ExternalLink size={11} />
+        </a>
+      </div>
+    </article>
+  );
+}
+
+interface ReviewsProps {
+  type: MediaType;
+  id: number;
+  reviews?: PagedResponse<Review>;
+}
+
+/** The first few user reviews, with a link to the rest on TMDB. */
+export function Reviews({ type, id, reviews }: ReviewsProps) {
+  const list = reviews?.results ?? [];
+  if (list.length === 0) return null;
+  const total = reviews?.total_results ?? list.length;
+
+  return (
+    <section className="mt-8 max-w-7xl mx-auto px-4 sm:px-6">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className={sectionTitle}>
+          Reviews <span className="text-white/40 font-normal text-base">{total}</span>
+        </h2>
+        {total > REVIEWS_SHOWN && (
+          <a
+            href={`https://www.themoviedb.org/${type}/${id}/reviews`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 text-sm font-semibold text-[#01b4e4] hover:underline"
+          >
+            See all <ExternalLink size={13} />
+          </a>
+        )}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {list.slice(0, REVIEWS_SHOWN).map((review) => (
+          <ReviewCard key={review.id} review={review} />
+        ))}
+      </div>
+    </section>
+  );
+}

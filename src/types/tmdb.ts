@@ -99,7 +99,24 @@ export interface CrewMember {
   job: string;
 }
 
-/** Fields added by append_to_response=credits,videos,similar,recommendations,watch/providers. */
+export interface Review {
+  id: string;
+  author: string;
+  author_details: {
+    name: string;
+    username: string;
+    avatar_path: string | null;
+    rating: number | null;
+  };
+  content: string;
+  created_at: string;
+  url: string;
+}
+
+/**
+ * Fields added by append_to_response=credits,videos,similar,recommendations,
+ * watch/providers,reviews (plus release_dates or content_ratings).
+ */
 interface DetailExtras {
   backdrop_path: string | null;
   tagline?: string;
@@ -109,16 +126,25 @@ interface DetailExtras {
   similar?: PagedResponse<Title>;
   recommendations?: PagedResponse<Title>;
   'watch/providers'?: { results: TitleWatchProvidersResponse['results'] };
+  reviews?: PagedResponse<Review>;
 }
 
 export interface MovieDetail extends Movie, DetailExtras {
   runtime: number | null;
+  /** Age certifications per country and release type (3 = theatrical). */
+  release_dates?: {
+    results: {
+      iso_3166_1: string;
+      release_dates: { certification: string; type: number; release_date: string }[];
+    }[];
+  };
 }
 
 export interface TvDetail extends TvShow, DetailExtras {
   number_of_seasons: number;
   episode_run_time: number[];
   created_by: { id: number; name: string }[];
+  content_ratings?: { results: { iso_3166_1: string; rating: string }[] };
 }
 
 export type TitleDetail = MovieDetail | TvDetail;
