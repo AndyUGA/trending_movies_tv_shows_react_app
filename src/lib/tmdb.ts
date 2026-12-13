@@ -153,7 +153,6 @@ export async function fetchTitleDetail(type: MediaType, id: number): Promise<Tit
     'recommendations',
     'watch/providers',
     type === 'movie' ? 'release_dates' : 'content_ratings',
-    'external_ids',
     'reviews',
   ];
   const { data } = await tmdb.get<TitleDetail>(`/${type}/${id}`, {

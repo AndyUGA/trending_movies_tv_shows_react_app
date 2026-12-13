@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ExternalLink, Play, Star, User } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { ExternalLinks, Reviews } from '@/components/DetailExtras';
+import { Reviews } from '@/components/Reviews';
 import { PageSpinner, TitleCard } from '@/components/TitleGrid';
 import { Poster } from '@/components/TitleGrid';
 import { useTitleDetail } from '@/hooks/useTitleDetail';
@@ -249,8 +249,6 @@ export default function DetailPage({ type, id, highlightIds }: DetailPageProps) 
           </div>
 
           <WhereToWatch detail={detail} highlightIds={highlightIds} />
-
-          <ExternalLinks type={type} id={id} ids={detail.external_ids} homepage={detail.homepage} />
         </div>
       </div>
 

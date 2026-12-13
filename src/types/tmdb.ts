@@ -99,14 +99,6 @@ export interface CrewMember {
   job: string;
 }
 
-export interface ExternalIds {
-  imdb_id?: string | null;
-  wikidata_id?: string | null;
-  facebook_id?: string | null;
-  instagram_id?: string | null;
-  twitter_id?: string | null;
-}
-
 export interface Review {
   id: string;
   author: string;
@@ -123,19 +115,17 @@ export interface Review {
 
 /**
  * Fields added by append_to_response=credits,videos,similar,recommendations,
- * watch/providers,external_ids,reviews (plus release_dates or content_ratings).
+ * watch/providers,reviews (plus release_dates or content_ratings).
  */
 interface DetailExtras {
   backdrop_path: string | null;
   tagline?: string;
-  homepage?: string | null;
   genres: Genre[];
   credits?: { cast: CastMember[]; crew: CrewMember[] };
   videos?: { results: Video[] };
   similar?: PagedResponse<Title>;
   recommendations?: PagedResponse<Title>;
   'watch/providers'?: { results: TitleWatchProvidersResponse['results'] };
-  external_ids?: ExternalIds;
   reviews?: PagedResponse<Review>;
 }
 

@@ -1,50 +1,9 @@
 import { useState } from 'react';
 import { ExternalLink, Star } from 'lucide-react';
 import { imageUrl } from '@/lib/tmdb';
-import type { ExternalIds, MediaType, PagedResponse, Review } from '@/types/tmdb';
+import type { MediaType, PagedResponse, Review } from '@/types/tmdb';
 
 const sectionTitle = 'text-white font-semibold text-lg mb-3';
-
-// ---------------------------------------------------------------------------
-// External links
-
-interface ExternalLinksProps {
-  type: MediaType;
-  id: number;
-  ids?: ExternalIds;
-  homepage?: string | null;
-}
-
-/** Official site, IMDb, TMDB and social accounts, when TMDB knows them. */
-export function ExternalLinks({ type, id, ids, homepage }: ExternalLinksProps) {
-  const links: { label: string; href: string }[] = [];
-  if (homepage) links.push({ label: 'Official site', href: homepage });
-  if (ids?.imdb_id) links.push({ label: 'IMDb', href: `https://www.imdb.com/title/${ids.imdb_id}/` });
-  links.push({ label: 'TMDB', href: `https://www.themoviedb.org/${type}/${id}` });
-  if (ids?.instagram_id) links.push({ label: 'Instagram', href: `https://www.instagram.com/${ids.instagram_id}/` });
-  if (ids?.twitter_id) links.push({ label: 'X', href: `https://x.com/${ids.twitter_id}` });
-  if (ids?.facebook_id) links.push({ label: 'Facebook', href: `https://www.facebook.com/${ids.facebook_id}` });
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      {links.map((link) => (
-        <a
-          key={link.label}
-          href={link.href}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-1.5 h-8 px-3 rounded-full border border-white/10 bg-white/5 text-xs font-medium text-white/75 hover:bg-white/10 hover:text-white"
-        >
-          {link.label}
-          <ExternalLink size={12} className="text-white/40" />
-        </a>
-      ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Reviews
 
 const REVIEWS_SHOWN = 3;
 const LONG_REVIEW = 450;
