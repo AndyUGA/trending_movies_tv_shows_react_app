@@ -1,6 +1,8 @@
 import axios from 'axios';
+import { DEFAULT_FILTERS, isDefaultFilters, type TitleFilters } from '@/lib/filters';
 import type {
   ApiWatchProvider,
+  Genre,
   MediaType,
   MultiSearchResult,
   PagedResponse,
@@ -53,32 +55,68 @@ export function imageUrl(path: string | null | undefined, size = 'w500'): string
 
 export const posterUrl = imageUrl;
 
+/** TMDB discover query for the given filters and services. */
+function discoverParams(type: MediaType, filters: TitleFilters, providerIds: number[]) {
+  const dateField = type === 'movie' ? 'primary_release_date' : 'first_air_date';
+  const sortBy: Record<TitleFilters['sort'], string> = {
+    popular: 'popularity.desc',
+    top_rated: 'vote_average.desc',
+    newest: `${dateField}.desc`,
+    revenue: 'revenue.desc',
+  };
+  const params: Record<string, string | number | boolean> = {
+    sort_by: sortBy[filters.sort],
+    include_adult: false,
+  };
+
+  if (providerIds.length > 0) {
+    params.watch_region = WATCH_REGION;
+    params.with_watch_providers = providerIds.join('|');
+    params.with_watch_monetization_types = 'flatrate';
+  }
+  if (filters.genreId !== null) params.with_genres = filters.genreId;
+  if (filters.year !== null) {
+    params[type === 'movie' ? 'primary_release_year' : 'first_air_date_year'] = filters.year;
+  }
+  if (filters.minRating !== null) params['vote_average.gte'] = filters.minRating;
+
+  // Without a vote floor, rating filters and sorts surface obscure titles with a
+  // handful of 10/10 votes, and "newest" fills up with unreleased placeholders.
+  if (filters.sort === 'top_rated') params['vote_count.gte'] = 300;
+  else if (filters.minRating !== null) params['vote_count.gte'] = 50;
+  else if (filters.sort === 'newest') params['vote_count.gte'] = 10;
+  if (filters.sort === 'newest') params[`${dateField}.lte`] = new Date().toISOString().slice(0, 10);
+
+  return params;
+}
+
 /**
  * Fetch one page of titles.
- * - No providers selected: today's trending titles.
- * - Providers selected: popular titles streaming on ANY of them (OR, via "|").
+ * - No providers and no filters: today's trending titles.
+ * - Otherwise: discover, filtered and sorted, streaming on ANY selected provider (OR, via "|").
  */
 export async function fetchTitlesPage(
   type: MediaType,
   page: number,
-  providerIds: number[] = []
+  providerIds: number[] = [],
+  filters: TitleFilters = DEFAULT_FILTERS
 ): Promise<PagedResponse<Title>> {
-  if (providerIds.length === 0) {
+  if (providerIds.length === 0 && isDefaultFilters(filters)) {
     const { data } = await tmdb.get<PagedResponse<Title>>(`/trending/${type}/day`, {
       params: { page },
     });
     return data;
   }
   const { data } = await tmdb.get<PagedResponse<Title>>(`/discover/${type}`, {
-    params: {
-      page,
-      sort_by: 'popularity.desc',
-      watch_region: WATCH_REGION,
-      with_watch_providers: providerIds.join('|'),
-      with_watch_monetization_types: 'flatrate',
-    },
+    params: { page, ...discoverParams(type, filters, providerIds) },
   });
   return data;
+}
+
+/** Official genre list for movies or TV (the two differ). */
+export async function fetchGenres(type: MediaType): Promise<Genre[]> {
+  const { data } = await tmdb.get<{ genres: Genre[] }>(`/genre/${type}/list`);
+  return data.genres;
 }
 
 export function toProviders(list: ApiWatchProvider[] = []): Provider[] {
