@@ -6,6 +6,7 @@ import {
   searchTitles,
   titleKey,
 } from '@/lib/tmdb';
+import { filtersKey, type TitleFilters } from '@/lib/filters';
 import type { MediaType, PagedResponse, Provider, Title } from '@/types/tmdb';
 
 /**
@@ -90,11 +91,11 @@ export function usePagedTitles(
   return { items, titleProviders, loading, loadingMore, hasMore, loadMore };
 }
 
-/** Trending titles, or popular titles on the selected providers. */
-export function useTitles(type: MediaType, providerIds: number[]) {
+/** Trending titles, or titles matching the filters on the selected providers. */
+export function useTitles(type: MediaType, providerIds: number[], filters: TitleFilters) {
   const providerKey = [...providerIds].sort((a, b) => a - b).join('|');
-  return usePagedTitles(`${type}:${providerKey}`, (page) =>
-    fetchTitlesPage(type, page, providerKey ? providerKey.split('|').map(Number) : [])
+  return usePagedTitles(`${type}:${providerKey}:${filtersKey(filters)}`, (page) =>
+    fetchTitlesPage(type, page, providerKey ? providerKey.split('|').map(Number) : [], filters)
   );
 }
 

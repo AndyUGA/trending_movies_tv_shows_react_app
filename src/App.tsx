@@ -2,12 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import { ArrowLeft, Clapperboard, Search, Tv } from 'lucide-react';
 import DetailPage from '@/components/DetailPage';
+import FilterBar from '@/components/FilterBar';
 import Link from '@/components/Link';
 import ProviderPicker from '@/components/ProviderPicker';
 import SearchBar from '@/components/SearchBar';
 import { LoadMore, PageSpinner, TitleGrid } from '@/components/TitleGrid';
+import { useGenres } from '@/hooks/useGenres';
 import { useSearch, useTitles } from '@/hooks/useTitles';
 import { useSelectedProvider } from '@/hooks/useSelectedProvider';
+import { DEFAULT_FILTERS, describeFeed, isDefaultFilters, type TitleFilters } from '@/lib/filters';
 import { goBack, navigate, useRoute, type Route } from '@/lib/router';
 import { fetchTopProviders } from '@/lib/tmdb';
 import type { MediaType, Provider } from '@/types/tmdb';
@@ -74,6 +77,16 @@ function App() {
   const [topProviders, setTopProviders] = useState<Provider[]>([]);
   const [providersFailed, setProvidersFailed] = useState(false);
   const { selectedId, select, clear } = useSelectedProvider();
+  // Each tab keeps its own filters: movie and TV genres are different lists.
+  const [filtersByType, setFiltersByType] = useState<Record<MediaType, TitleFilters>>({
+    movie: DEFAULT_FILTERS,
+    tv: DEFAULT_FILTERS,
+  });
+  const filters = filtersByType[activeTab];
+  const setFilters = (next: TitleFilters) =>
+    setFiltersByType((prev) => ({ ...prev, [activeTab]: next }));
+  const clearFilters = () => setFilters(DEFAULT_FILTERS);
+  const genres = useGenres(activeTab);
 
   // The list page (home or search) stays mounted under a detail page, so going
   // back lands exactly where you were in the infinite scroll.
@@ -100,7 +113,8 @@ function App() {
 
   const { items, titleProviders, loading, loadingMore, hasMore, loadMore } = useTitles(
     activeTab,
-    providersReady ? activeProviderIds : selected
+    providersReady ? activeProviderIds : selected,
+    filters
   );
 
   // Remember each view's scroll position and restore it when you come back.
@@ -125,10 +139,12 @@ function App() {
     .filter((p) => activeProviderIds.includes(p.id))
     .map((p) => p.name);
   const kindLabel = activeTab === 'movie' ? 'movies' : 'TV shows';
-  const feedLabel =
-    selectedNames.length > 0
-      ? `Popular ${kindLabel} on ${selectedNames[0]}`
-      : `Trending ${kindLabel} today`;
+  const filtered = !isDefaultFilters(filters);
+  const trending = !filtered && activeProviderIds.length === 0;
+  const feedLabel = describeFeed(activeTab, filters, {
+    genreName: genres.find((g) => g.id === filters.genreId)?.name,
+    providerName: selectedNames[0],
+  });
 
   const openSearch = () => navigate('/search');
 
@@ -190,21 +206,45 @@ function App() {
         hidden={route.name === 'detail' || browse.name !== 'home'}
         className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8"
       >
-        <h2 className="text-white/80 text-sm font-semibold mb-4">{feedLabel}</h2>
+        <div className="flex flex-col gap-3 mb-4">
+          <FilterBar
+            type={activeTab}
+            filters={filters}
+            genres={genres}
+            trending={trending}
+            onChange={setFilters}
+          />
+          <h2 className="text-white/80 text-sm font-semibold">{feedLabel}</h2>
+        </div>
         {loading ? (
           <PageSpinner />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-[50vh] text-center gap-2">
             <p className="text-white/70 text-sm">
-              No {kindLabel} found on {selectedNames[0] ?? 'this service'}.
+              {filtered
+                ? `No ${kindLabel} match these filters${selectedNames[0] ? ` on ${selectedNames[0]}` : ''}.`
+                : `No ${kindLabel} found on ${selectedNames[0] ?? 'this service'}.`}
             </p>
-            <button
-              type="button"
-              onClick={clear}
-              className="text-[#01b4e4] text-sm font-semibold hover:underline cursor-pointer"
-            >
-              Show all services
-            </button>
+            <div className="flex gap-4">
+              {filtered && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-[#01b4e4] text-sm font-semibold hover:underline cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
+              {selectedNames.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="text-[#01b4e4] text-sm font-semibold hover:underline cursor-pointer"
+                >
+                  Show all services
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <TitleGrid items={items} titleProviders={titleProviders} highlightIds={activeProviderIds} />
