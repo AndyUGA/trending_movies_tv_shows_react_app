@@ -13,7 +13,7 @@ import { useSelectedProvider } from '@/hooks/useSelectedProvider';
 import { DEFAULT_FILTERS, describeFeed, isDefaultFilters, type TitleFilters } from '@/lib/filters';
 import { goBack, navigate, useRoute, type Route } from '@/lib/router';
 import { fetchTopProviders } from '@/lib/tmdb';
-import type { Keyword, MediaType, Provider } from '@/types/tmdb';
+import type { MediaType, Provider } from '@/types/tmdb';
 
 const iconButton =
   'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/80 hover:bg-white/10 cursor-pointer';
@@ -148,15 +148,6 @@ function App() {
 
   const openSearch = () => navigate('/search');
 
-  // A keyword tag on a detail page opens the home feed filtered to that keyword,
-  // on the same tab, from the top.
-  const browseKeyword = (type: MediaType, keyword: Keyword) => {
-    setActiveTab(type);
-    setFiltersByType((prev) => ({ ...prev, [type]: { ...DEFAULT_FILTERS, keyword } }));
-    scrollPositions.current.home = 0;
-    navigate('/');
-  };
-
   return (
     <div className="min-h-screen bg-[#0a1628]">
       <header className="sticky top-0 z-50 bg-[#032541]/95 backdrop-blur-sm border-b border-white/10 shadow-lg">
@@ -208,13 +199,7 @@ function App() {
       </header>
 
       {route.name === 'detail' && (
-        <DetailPage
-          key={hash}
-          type={route.type}
-          id={route.id}
-          highlightIds={activeProviderIds}
-          onKeywordSelect={browseKeyword}
-        />
+        <DetailPage key={hash} type={route.type} id={route.id} highlightIds={activeProviderIds} />
       )}
 
       <main

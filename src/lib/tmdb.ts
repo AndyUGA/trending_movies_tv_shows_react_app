@@ -3,7 +3,6 @@ import { DEFAULT_FILTERS, isDefaultFilters, type TitleFilters } from '@/lib/filt
 import type {
   ApiWatchProvider,
   Genre,
-  Keyword,
   MediaType,
   MultiSearchResult,
   PagedResponse,
@@ -80,7 +79,6 @@ function discoverParams(type: MediaType, filters: TitleFilters, providerIds: num
     params[type === 'movie' ? 'primary_release_year' : 'first_air_date_year'] = filters.year;
   }
   if (filters.minRating !== null) params['vote_average.gte'] = filters.minRating;
-  if (filters.keyword) params.with_keywords = filters.keyword.id;
 
   // Without a vote floor, rating filters and sorts surface obscure titles with a
   // handful of 10/10 votes, and "newest" fills up with unreleased placeholders.
@@ -155,17 +153,11 @@ export async function fetchTitleDetail(type: MediaType, id: number): Promise<Tit
     'recommendations',
     'watch/providers',
     type === 'movie' ? 'release_dates' : 'content_ratings',
-    'images',
-    'keywords',
     'external_ids',
     'reviews',
   ];
   const { data } = await tmdb.get<TitleDetail>(`/${type}/${id}`, {
-    params: {
-      append_to_response: extras.join(','),
-      // Photos with English text or no text at all (most backdrops have none).
-      include_image_language: 'en,null',
-    },
+    params: { append_to_response: extras.join(',') },
   });
   return data;
 }
@@ -181,12 +173,6 @@ export function getCertification(detail: TitleDetail): string | null {
   const rated = releases.filter((r) => r.certification);
   // Prefer the theatrical release (type 3), then any rated release.
   return (rated.find((r) => r.type === 3) ?? rated[0])?.certification ?? null;
-}
-
-/** The title's keywords; movies and shows nest them under different fields. */
-export function getKeywords(detail: TitleDetail): Keyword[] {
-  if ('runtime' in detail) return detail.keywords?.keywords ?? [];
-  return detail.keywords?.results ?? [];
 }
 
 /** Best YouTube video to show as "the trailer": official trailers first, then teasers. */

@@ -1,8 +1,7 @@
-import { useState, type KeyboardEvent } from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink, Hash, Star } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { useState } from 'react';
+import { ExternalLink, Star } from 'lucide-react';
 import { imageUrl } from '@/lib/tmdb';
-import type { ExternalIds, ImageInfo, Keyword, MediaType, PagedResponse, Review } from '@/types/tmdb';
+import type { ExternalIds, MediaType, PagedResponse, Review } from '@/types/tmdb';
 
 const sectionTitle = 'text-white font-semibold text-lg mb-3';
 
@@ -41,120 +40,6 @@ export function ExternalLinks({ type, id, ids, homepage }: ExternalLinksProps) {
         </a>
       ))}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Keywords
-
-const KEYWORDS_SHOWN = 12;
-
-/** Keyword tags; picking one browses other titles with that keyword. */
-export function Keywords({ keywords, onSelect }: { keywords: Keyword[]; onSelect: (k: Keyword) => void }) {
-  const [expanded, setExpanded] = useState(false);
-  if (keywords.length === 0) return null;
-  const shown = expanded ? keywords : keywords.slice(0, KEYWORDS_SHOWN);
-  const hidden = keywords.length - shown.length;
-
-  return (
-    <section>
-      <h2 className="text-white/40 text-xs mb-2">Keywords</h2>
-      <div className="flex flex-wrap gap-2">
-        {shown.map((k) => (
-          <button
-            key={k.id}
-            type="button"
-            onClick={() => onSelect(k)}
-            title={`Browse titles about ${k.name}`}
-            className="flex items-center gap-1 h-7 px-2.5 rounded-full bg-white/5 border border-white/10 text-xs text-white/70 hover:border-[#01b4e4] hover:text-white cursor-pointer"
-          >
-            <Hash size={11} className="text-white/35" />
-            {k.name}
-          </button>
-        ))}
-        {hidden > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="h-7 px-2.5 text-xs font-semibold text-[#01b4e4] hover:underline cursor-pointer"
-          >
-            +{hidden} more
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Photo gallery
-
-const PHOTOS_SHOWN = 20;
-
-/** A row of backdrop stills; tapping one opens a full-size viewer. */
-export function PhotoGallery({ backdrops, title }: { backdrops: ImageInfo[]; title: string }) {
-  const photos = backdrops.slice(0, PHOTOS_SHOWN);
-  const [open, setOpen] = useState<number | null>(null);
-  if (photos.length < 2) return null; // one photo is already the page backdrop
-
-  const step = (delta: number) =>
-    setOpen((i) => (i === null ? i : (i + delta + photos.length) % photos.length));
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowRight') step(1);
-    else if (e.key === 'ArrowLeft') step(-1);
-  };
-  const current = open === null ? null : photos[open];
-  const navButton =
-    'absolute top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 cursor-pointer';
-
-  return (
-    <>
-      {photos.map((photo, i) => (
-        <button
-          key={photo.file_path}
-          type="button"
-          onClick={() => setOpen(i)}
-          aria-label={`Open photo ${i + 1} of ${photos.length}`}
-          className="w-64 sm:w-80 shrink-0 snap-start rounded-xl overflow-hidden bg-white/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01b4e4]"
-        >
-          <img
-            src={imageUrl(photo.file_path, 'w780')}
-            alt=""
-            loading="lazy"
-            className="w-full aspect-video object-cover hover:opacity-90 transition-opacity"
-          />
-        </button>
-      ))}
-
-      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent
-          onKeyDown={onKeyDown}
-          className="bg-black border-white/10 p-0 overflow-hidden max-w-[calc(100%-1rem)] sm:max-w-5xl rounded-2xl gap-0"
-        >
-          <DialogTitle className="sr-only">{title} photos</DialogTitle>
-          <DialogDescription className="sr-only">Use the arrow keys to move between photos.</DialogDescription>
-          {current && (
-            <div className="relative">
-              <img
-                src={imageUrl(current.file_path, 'w1280')}
-                alt={`${title}, photo ${open! + 1}`}
-                className="w-full max-h-[80dvh] object-contain bg-black"
-                style={{ aspectRatio: current.aspect_ratio }}
-              />
-              <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className={`${navButton} left-2`}>
-                <ChevronLeft size={22} />
-              </button>
-              <button type="button" onClick={() => step(1)} aria-label="Next photo" className={`${navButton} right-2`}>
-                <ChevronRight size={22} />
-              </button>
-              <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-0.5 text-xs text-white/80">
-                {open! + 1} / {photos.length}
-              </span>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }
 

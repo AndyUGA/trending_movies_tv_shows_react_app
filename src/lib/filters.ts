@@ -1,4 +1,4 @@
-import type { Keyword, MediaType } from '@/types/tmdb';
+import type { MediaType } from '@/types/tmdb';
 
 export type SortKey = 'popular' | 'top_rated' | 'newest' | 'revenue';
 
@@ -8,8 +8,6 @@ export interface TitleFilters {
   genreId: number | null;
   year: number | null;
   minRating: number | null;
-  /** Set from a keyword tag on a detail page; there is no picker for it. */
-  keyword: Keyword | null;
 }
 
 export const DEFAULT_FILTERS: TitleFilters = {
@@ -17,7 +15,6 @@ export const DEFAULT_FILTERS: TitleFilters = {
   genreId: null,
   year: null,
   minRating: null,
-  keyword: null,
 };
 
 export const RATING_OPTIONS = [6, 7, 8] as const;
@@ -55,17 +52,16 @@ export function isDefaultFilters(f: TitleFilters): boolean {
     f.sort === DEFAULT_FILTERS.sort &&
     f.genreId === DEFAULT_FILTERS.genreId &&
     f.year === DEFAULT_FILTERS.year &&
-    f.minRating === DEFAULT_FILTERS.minRating &&
-    f.keyword === DEFAULT_FILTERS.keyword
+    f.minRating === DEFAULT_FILTERS.minRating
   );
 }
 
 /** Stable string for a filter set, used as part of the list's cache key. */
 export function filtersKey(f: TitleFilters): string {
-  return [f.sort, f.genreId ?? '', f.year ?? '', f.minRating ?? '', f.keyword?.id ?? ''].join(',');
+  return [f.sort, f.genreId ?? '', f.year ?? '', f.minRating ?? ''].join(',');
 }
 
-/** e.g. "Top rated Comedy movies about time travel from 2019 rated 7+ on Netflix". */
+/** e.g. "Top rated Comedy movies from 2019 rated 7+ on Netflix". */
 export function describeFeed(
   type: MediaType,
   f: TitleFilters,
@@ -75,7 +71,6 @@ export function describeFeed(
   if (isDefaultFilters(f) && !providerName) return `Trending ${kind} today`;
 
   let label = `${SORT_LABELS[f.sort]} ${genreName ? `${genreName} ` : ''}${kind}`;
-  if (f.keyword) label += ` about ${f.keyword.name}`;
   if (f.year !== null) label += ` from ${f.year}`;
   if (f.minRating !== null) label += ` rated ${f.minRating}+`;
   if (providerName) label += ` on ${providerName}`;
